@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Product Management App</title>
+  <style>
+    /* Simple, clean styling */
+    :root{
+      --bg:#f6f8fb;
+      --card:#ffffff;
+      --accent:#2563eb;
+      --muted:#6b7280;
+      --danger:#ef4444;
+      --success:#10b981;
+      --radius:10px;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    body{
+      margin:0;
+      padding:24px;
+      background:linear-gradient(180deg,var(--bg),#eef2f7);
+      color:#0f172a;
+    }
+    .container{
+      max-width:900px;
+      margin:24px auto;
+      background:var(--card);
+      border-radius:var(--radius);
+      box-shadow:0 6px 24px rgba(15,23,42,0.08);
+      padding:22px;
+    }
+    h1{ margin:0 0 12px 0; font-size:22px; }
+    p.lead{ margin:0 0 18px 0; color:var(--muted); }
+
+    form.row{
+      display:flex;
+      gap:8px;
+      align-items:center;
+      margin-bottom:18px;
+    }
+    input[type="text"]{
+      flex:1;
+      padding:10px 12px;
+      border:1px solid #e6e9ef;
+      border-radius:8px;
+      font-size:15px;
+      outline:none;
+    }
+    input[type="text"]:focus{ box-shadow:0 0 0 4px rgba(37,99,235,0.08); border-color:var(--accent); }
+    button.btn{
+      padding:10px 14px;
+      border:none;
+      border-radius:8px;
+      background:var(--accent);
+      color:white;
+      cursor:pointer;
+      font-weight:600;
+    }
+    button.btn:disabled{ opacity:0.6; cursor:not-allowed; }
+
+    table{
+      width:100%;
+      border-collapse:collapse;
+      margin-top:8px;
+      font-size:15px;
+    }
+    th, td{
+      padding:12px 10px;
+      text-align:left;
+      border-bottom:1px solid #eef2f7;
+    }
+    th{ color:var(--muted); font-weight:600; font-size:13px; text-transform:uppercase; letter-spacing:0.02em; }
+    td.actions{ width:220px; }
+
+    .action-btn{
+      padding:8px 10px;
+      border-radius:8px;
+      border:none;
+      cursor:pointer;
+      margin-right:8px;
+      font-weight:600;
+    }
+    .edit{ background:#f3f4f6; color:#0f172a; }
+    .save{ background:var(--success); color:white; }
+    .delete{ background:var(--danger); color:white; }
+
+    .small-muted{ color:var(--muted); font-size:13px; margin-top:6px; }
+
+    /* Inline editing */
+    .edit-input{
+      width:100%;
+      padding:8px 10px;
+      border-radius:6px;
+      border:1px solid #e6e9ef;
+      font-size:14px;
+    }
+
+    /* Responsive */
+    @media (max-width:560px){
+      .container{ padding:14px; }
+      .action-btn{ margin-bottom:6px; display:inline-block; }
+      td.actions{ width:auto; }
+    }
+
+    /* status */
+    .status{
+      display:inline-block;
+      padding:6px 8px;
+      font-size:13px;
+      border-radius:8px;
+      color:white;
+      background:rgba(16,185,129,0.12);
+      color:var(--success);
+      margin-left:8px;
+    }
+
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Product Management App</h1>
+    <p class="lead">Add, edit and remove products stored in your Supabase database.</p>
+
+    <form id="addForm" class="row" onsubmit="return false;">
+      <input id="productName" type="text" placeholder="Enter product name" required />
+      <button id="addBtn" class="btn" type="button">Add Product</button>
+    </form>
+
+    <div id="statusArea" class="small-muted">Connecting to Supabase...</div>
+
+    <table id="productsTable" aria-live="polite">
+      <thead>
+        <tr>
+          <th>Product Name</th>
+          <th class="actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody id="productsBody">
+        <!-- Products will be injected here -->
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Supabase JS (UMD bundle). The global `supabase` object is provided by this script. -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js/dist/umd/supabase.js"></script>
+
+  <script>
+    /**************************************************************************
+     * IMPORTANT:
+     * Replace the placeholders below with your Supabase project's URL and anon key.
+     *
+     * The user requested this exact connection snippet to be included:
+     * const { createClient } = supabase;
+     * const supabaseUrl = 'https://your-supabase-url.supabase.co';
+     * const supabaseKey = 'your-anon-key';
+     * const supabaseClient = createClient(supabaseUrl, supabaseKey);
+     *
+     * Keep these values secret in production; do NOT expose a service_role key in a frontend app.
+     **************************************************************************/
+
+    const { createClient } = supabase;
+    const supabaseUrl = 'https://bqwtsfrojpdltrthsrun.supabase.co';  // Replace with your Supabase URL
+    const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJxd3RzZnJvanBkbHRydGhzcnVuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjUyNzQ3OTQsImV4cCI6MjA4MDg1MDc5NH0.mdVQHbBEMMsmQk9-M9PLDM7dD3oj-YyTGj8p2-rHnH4';  // Replace with your Supabase Key
+    const supabaseClient = createClient(supabaseUrl, supabaseKey);
+
+    // DOM elements
+    const statusArea = document.getElementById('statusArea');
+    const addBtn = document.getElementById('addBtn');
+    const productNameInput = document.getElementById('productName');
+    const productsBody = document.getElementById('productsBody');
+
+    // Utility: show status
+    function setStatus(msg, isError=false) {
+      statusArea.textContent = msg;
+      statusArea.style.color = isError ? 'var(--danger)' : 'var(--muted)';
+    }
+
+    // Fetch products from Supabase and render
+    async function fetchProducts() {
+      setStatus('Loading products...');
+      try {
+        const { data, error } = await supabaseClient
+          .from('products')
+          .select('id, name')
+          .order('id', { ascending: true });
+
+        if (error) throw error;
+        renderProducts(data || []);
+        setStatus('Products loaded.');
+      } catch (err) {
+        console.error(err);
+        setStatus('Failed to load products: ' + (err.message || err), true);
+      }
+    }
+
+    // Render rows
+    function renderProducts(products) {
+      productsBody.innerHTML = '';
+      if (!products.length) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td colspan="2" style="color:var(--muted); padding:18px 10px;">No products found.</td>`;
+        productsBody.appendChild(tr);
+        return;
+      }
+
+      for (const p of products) {
+        const tr = document.createElement('tr');
+        const nameTd = document.createElement('td');
+        nameTd.textContent = p.name;
+        nameTd.dataset.id = p.id;
+
+        const actionsTd = document.createElement('td');
+        actionsTd.className = 'actions';
+
+        // Edit button
+        const editBtn = document.createElement('button');
+        editBtn.className = 'action-btn edit';
+        editBtn.textContent = 'Edit';
+        editBtn.onclick = () => startEdit(p.id, p.name, tr);
+
+        // Delete button
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'action-btn delete';
+        deleteBtn.textContent = 'Delete';
+        deleteBtn.onclick = () => deleteProduct(p.id);
+
+        actionsTd.appendChild(editBtn);
+        actionsTd.appendChild(deleteBtn);
+
+        tr.appendChild(nameTd);
+        tr.appendChild(actionsTd);
+
+        productsBody.appendChild(tr);
+      }
+    }
+
+    // Add product
+    async function addProduct() {
+      const name = productNameInput.value.trim();
+      if (!name) return alert('Please enter a product name.');
+
+      addBtn.disabled = true;
+      setStatus('Adding product...');
+      try {
+        const { data, error } = await supabaseClient
+          .from('products')
+          .insert([{ name }])
+          .select('id, name'); // return inserted row
+
+        if (error) throw error;
+        productNameInput.value = '';
+        setStatus('Product added.');
+        // Refresh list (you could append to DOM directly using returned data)
+        await fetchProducts();
+      } catch (err) {
+        console.error(err);
+        setStatus('Failed to add product: ' + (err.message || err), true);
+      } finally {
+        addBtn.disabled = false;
+      }
+    }
+
+    // Delete product
+    async function deleteProduct(id) {
+      if (!confirm('Are you sure you want to delete this product?')) return;
+      setStatus('Deleting product...');
+      try {
+        const { error } = await supabaseClient
+          .from('products')
+          .delete()
+          .eq('id', id);
+
+        if (error) throw error;
+        setStatus('Product deleted.');
+        await fetchProducts();
+      } catch (err) {
+        console.error(err);
+        setStatus('Failed to delete product: ' + (err.message || err), true);
+      }
+    }
+
+    // Start inline edit: replace row content with input + Save/Cancel
+    function startEdit(id, currentName, rowEl) {
+      const nameTd = rowEl.querySelector('td');
+      const actionsTd = rowEl.querySelector('td.actions');
+      nameTd.innerHTML = `<input class="edit-input" type="text" value="${escapeHtml(currentName)}">`;
+      actionsTd.innerHTML = '';
+
+      const saveBtn = document.createElement('button');
+      saveBtn.className = 'action-btn save';
+      saveBtn.textContent = 'Save';
+      saveBtn.onclick = async () => {
+        const input = nameTd.querySelector('input');
+        const newName = input.value.trim();
+        if (!newName) return alert('Product name cannot be empty.');
+        saveBtn.disabled = true;
+        try {
+          setStatus('Updating product...');
+          const { error } = await supabaseClient
+            .from('products')
+            .update({ name: newName })
+            .eq('id', id);
+
+          if (error) throw error;
+          setStatus('Product updated.');
+          await fetchProducts();
+        } catch (err) {
+          console.error(err);
+          setStatus('Failed to update product: ' + (err.message || err), true);
+        } finally {
+          saveBtn.disabled = false;
+        }
+      };
+
+      const cancelBtn = document.createElement('button');
+      cancelBtn.className = 'action-btn edit';
+      cancelBtn.textContent = 'Cancel';
+      cancelBtn.onclick = () => fetchProducts();
+
+      actionsTd.appendChild(saveBtn);
+      actionsTd.appendChild(cancelBtn);
+
+      // Focus input
+      setTimeout(() => {
+        const input = nameTd.querySelector('input');
+        if (input) { input.focus(); input.select(); }
+      }, 50);
+    }
+
+    // Escape HTML for safe insertion
+    function escapeHtml(unsafe) {
+      return unsafe
+        .replaceAll('&', '&amp;')
+        .replaceAll('<', '&lt;')
+        .replaceAll('>', '&gt;')
+        .replaceAll('"', '&quot;')
+        .replaceAll("'", '&#039;');
+    }
+
+    // Wire up events
+    addBtn.addEventListener('click', addProduct);
+    productNameInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') addProduct();
+    });
+
+    // Initial load: check connection and fetch data
+    (async function init() {
+      try {
+        // Quick sanity check: ping the DB by selecting 1 row (non-destructive)
+        const { data, error } = await supabaseClient
+          .from('products')
+          .select('id')
+          .limit(1);
+
+        if (error) {
+          console.warn('Supabase ping error (maybe table missing):', error);
+          // Still attempt to fetch; user may need to create table first.
+          setStatus('Connected to Supabase. Ensure the "products" table exists.');
+        } else {
+          setStatus('Connected to Supabase.');
+        }
+      } catch (err) {
+        console.error(err);
+        setStatus('Failed to connect to Supabase. Check URL and anon key.', true);
+      } finally {
+        // Load products (even if ping failed — user might have table)
+        await fetchProducts();
+      }
+    })();
+
+    // OPTIONAL: Provide a helper to create the table from frontend (commented out).
+    // Note: Creating DB schema from frontend is not recommended in production.
+    // If you want to create the table from SQL, run the following SQL in Supabase SQL Editor:
+    //
+    // CREATE TABLE products (
+    //   id SERIAL PRIMARY KEY,
+    //   name TEXT NOT NULL
+    // );
+    //
+    // And optionally insert sample data:
+    // INSERT INTO products (name) VALUES ('Wireless Keyboard'), ('Noise-Cancelling Headphones'), ('USB-C Fast Charger');
+  </script>
+</body>
+</html>
+ 
